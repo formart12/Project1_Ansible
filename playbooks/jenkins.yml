@@ -1,0 +1,7 @@
+---
+- name: "[VLAN 20] PC4 컨테이너 가상화 기반 Jenkins CI 빌드 파이프라인 무인 개통"
+  hosts: cicd
+  become: yes
+
+  roles:
+    - jenkins

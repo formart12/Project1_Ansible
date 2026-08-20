@@ -1,0 +1,54 @@
+---
+ansible_python_interpreter: /usr/bin/python3
+
+# =================================================================
+# [VLAN 20] 대전 개발 지사 사내 Harbor 이미지 저장소 고유 규격 프로필
+# =================================================================
+harbor_version: "2.13.2"
+
+# Harbor 접속 정보
+harbor_hostname: "10.20.20.20"
+harbor_https_port: 8443
+harbor_registry_address: "10.20.20.20:8443"
+
+# Harbor 인증서 경로
+harbor_certificate: "/opt/harbor/certs/harbor.crt"
+harbor_private_key: "/opt/harbor/certs/harbor.key"
+
+# Docker가 Harbor를 신뢰하기 위한 CA 저장 경로
+harbor_docker_ca_dir: "/etc/docker/certs.d/10.20.20.20:8443"
+
+# Harbor 관리자
+harbor_admin_password: "Harbor12345"
+
+# Harbor 설치 경로
+harbor_install_dir: "/opt/harbor"
+harbor_data_dir: "/data"
+
+# Harbor 설치 패키지
+harbor_download_url: "https://github.com/goharbor/harbor/releases/download/v{{ harbor_version }}/harbor-offline-installer-v{{ harbor_version }}.tgz"
+
+# =================================================================
+# [Management Area] 통합 모니터링 관제탑 프로필
+# =================================================================
+prometheus_port: 9090
+grafana_port: 3000
+grafana_admin_password: "admin123"
+monitoring_install_dir: "/opt/monitoring"
+
+# =================================================================
+# [VLAN 30] 부산 운영 지사 사내 PostgreSQL 독립 DB 고유 규격 프로필
+# =================================================================
+postgres_image: "postgres:16"
+postgres_container_name: "postgresql"
+postgres_port: 5432
+postgres_db: "shopping"
+postgres_user: "postgres"
+postgres_password: "123456"
+postgres_install_dir: "/opt/postgresql"
+postgres_data_dir: "/data/postgresql"
+
+pgadmin_email: "admin@secretmall.com"
+pgadmin_password: "admin123"
+pgadmin_port: 5050
+pgadmin_install_dir: "/opt/pgadmin"

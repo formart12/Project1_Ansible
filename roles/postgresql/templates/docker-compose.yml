@@ -1,0 +1,36 @@
+services:
+  postgresql:
+    image: "{{ postgres_image }}"
+    container_name: "{{ postgres_container_name }}"
+    restart: always
+    ports:
+      - "{{ postgres_port }}:5432"
+    environment:
+      POSTGRES_DB: "{{ postgres_db }}"
+      POSTGRES_USER: "{{ postgres_user }}"
+      POSTGRES_PASSWORD: "{{ postgres_password }}"
+    volumes:
+      - "{{ postgres_data_dir }}/data:/var/lib/postgresql/data"
+
+  postgres_exporter:
+    image: prometheuscommunity/postgres-exporter
+    container_name: postgres_exporter
+    restart: always
+    ports:
+      - "9187:9187"
+    environment:
+      DATA_SOURCE_NAME: "postgresql://{{ postgres_user }}:{{ postgres_password }}@postgresql:5432/{{ postgres_db }}?sslmode=disable"
+    depends_on:
+      - postgresql
+
+  pgadmin:
+    image: dpage/pgadmin4
+    container_name: pgadmin
+    restart: always
+    ports:
+      - "{{ pgadmin_port }}:80"
+    environment:
+      PGADMIN_DEFAULT_EMAIL: "{{ pgadmin_email }}"
+      PGADMIN_DEFAULT_PASSWORD: "{{ pgadmin_password }}"
+    depends_on:
+      - postgresql

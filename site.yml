@@ -1,0 +1,22 @@
+---
+
+# =================================================================
+# [STAGE 2] Kubernetes 클러스터 구축 (PC5)
+# =================================================================
+- name: "공정 06. Kubernetes 사전 환경 구성"
+  import_playbook: playbooks/kubernetes_common.yml
+
+- name: "공정 07. Kubespray 기반 Kubernetes 클러스터 구축"
+  import_playbook: playbooks/kubernetes_cluster.yml
+
+- name: "공정 08. Harbor Root CA(Containerd) 신뢰 인증서 배포"
+  import_playbook: playbooks/harbor_ca.yml
+  
+# =================================================================
+# [STAGE 3] GitOps 및 애플리케이션 배포 (PC6)
+# =================================================================
+- name: "공정 09. ArgoCD GitOps 시스템 구축"
+  import_playbook: playbooks/argocd.yml
+
+- name: "공정 10. 애플리케이션 배포"
+  import_playbook: playbooks/application.yml

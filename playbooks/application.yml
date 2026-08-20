@@ -1,0 +1,12 @@
+---
+- name: Nginx 및 Ingress 배포
+  hosts: k8s_master
+  become: true
+  gather_facts: false
+
+  tasks:
+    - name: Nginx Deployment 및 Service 배포
+      command: kubectl apply -f {{ playbook_dir }}/../manifests/nginx-deploy.yml
+
+    - name: Ingress 배포
+      command: kubectl apply -f {{ playbook_dir }}/../manifests/ingress.yml

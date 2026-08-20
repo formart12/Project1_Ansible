@@ -1,0 +1,7 @@
+---
+- name: "[VLAN 20] PC4 런타임 엔진 Docker 및 Docker Compose 일괄 주입"
+  hosts: cicd
+  become: yes
+
+  roles:
+    - docker

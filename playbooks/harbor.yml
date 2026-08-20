@@ -1,0 +1,7 @@
+---
+- name: "[VLAN 20] PC4 사내 보안 컨테이너 레지스트리 Harbor 오프라인 배포 집행"
+  hosts: cicd
+  become: yes
+
+  roles:
+    - harbor

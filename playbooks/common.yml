@@ -1,0 +1,7 @@
+---
+- name: "전체 서버 시간 동기화"
+  hosts: all
+  become: yes
+
+  roles:
+    - common

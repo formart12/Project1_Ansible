@@ -1,0 +1,20 @@
+global:
+  scrape_interval: 15s
+
+scrape_configs:
+  - job_name: '사내_전사_인프라_8대_자산_관제'
+    static_configs:
+      - targets:
+          - '10.10.10.10:9100'   # PC2 사령탑
+          - '10.20.20.10:9100'   # PC3 GitLab
+          - '10.20.20.20:9100'   # PC4 CI/CD
+          - '10.30.30.10:9100'   # PC5 K8s 마스터
+          - '10.30.30.20:9100'   # WK1 K8s 일꾼 1
+          - '10.30.30.21:9100'   # WK2 K8s 일꾼 2
+          - '10.30.30.30:9100'   # PC6 GitOps
+          - '10.30.30.100:9100'  # pgdb PostgreSQL
+
+  - job_name: '독립_PostgreSQL_내부_트랜잭션_디테일_관제'
+    static_configs:
+      - targets:
+          - '10.30.30.100:9187'

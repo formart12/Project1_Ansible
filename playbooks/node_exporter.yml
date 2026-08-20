@@ -1,0 +1,6 @@
+---
+- name: "[GLOBAL] 전사 인프라 자산 8대 대상 무인 모니터링 에이전트 일괄 탑재"
+  hosts: all_servers
+  become: yes
+  roles:
+    - node_exporter

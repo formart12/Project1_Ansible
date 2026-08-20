@@ -1,0 +1,90 @@
+---
+- name: 설계 아키텍처 규격 기반 최종 고정 격리 네트워크 설정 자동화 코드
+  hosts: all
+  become: yes
+  vars:
+    dns_server: "10.1.201.250" # pfSense 코어 DNS
+
+  tasks:
+    - name: 1. 인프라 표준 호스트명 셋팅
+      hostname:
+        name: "{{ final_hostname }}"
+
+    - name: 2. [Sudo 프리징 방지] 로컬 루프백 호스트네임 정적 매핑
+      lineinfile:
+        path: /etc/hosts
+        line: "127.0.1.1 {{ final_hostname }}"
+        regexp: "^127.0.1.1.*"
+
+    - name: 3. 사설 격리망 내부 통신용 자산 등록
+      lineinfile:
+        path: /etc/hosts
+        line: "{{ final_ip }} {{ final_hostname }}"
+        regexp: "^{{ final_ip }}.*"
+
+    # ====================================================================
+    # [패키지 설치 정밀화] apt 락을 강제로 풀고 안정적으로 인스톨 (ignore_errors 제거)
+    # ====================================================================
+    - name: 4. [인터넷 활성화 상태] 우분투 자동 업데이트 락 프로세스 강제 사살
+      shell: |
+        systemctl stop unattended-upgrades || true
+        killall -9 apt-get dpkg unattended-upg || true
+        rm -f /var/lib/dpkg/lock-frontend /var/lib/apt/lists/lock /var/lib/dpkg/lock || true
+      failed_when: false
+
+    - name: 5. 타임 동기화를 위한 chrony 엔진 정식 인스톨
+      apt:
+        name: chrony
+        state: present
+        update_cache: yes
+
+    - name: 6. chrony 설정 파일 정석 규격으로 새로 주입
+      copy:
+        dest: /etc/chrony/chrony.conf
+        content: |
+          server {{ final_ip.split('.')[0] }}.{{ final_ip.split('.')[1] }}.{{ final_ip.split('.')[2] }}.1 iburst
+          driftfile /var/lib/chrony/chrony.drift
+          logdir /var/log/chrony
+          maxupdateskew 100.0
+          rtcsync
+          makestep 1.0 3
+        owner: root
+        group: root
+        mode: '0644'
+
+    - name: 7. 타임 동기화 엔진 백그라운드 상시 활성화 및 리로드
+      systemd:
+        name: chrony
+        state: restarted
+        enabled: yes
+
+    # ====================================================================
+    # [설정 파일 배포] 동적 인터페이스 매핑 적용 및 파일 배치
+    # ====================================================================
+    - name: 8. [랜카드 실명 자동 추적] Netplan 최종 사설 격리망 템플릿 주입
+      copy:
+        dest: /etc/netplan/50-cloud-init.yaml
+        content: |
+          network:
+            version: 2
+            renderer: networkd
+            ethernets:
+              {{ ansible_default_ipv4.interface }}:
+                dhcp4: no
+                addresses:
+                  - "{{ final_ip }}/24"
+                routes:
+                  - to: default
+                    via: "{{ final_ip.split('.')[0] }}.{{ final_ip.split('.')[1] }}.{{ final_ip.split('.')[2] }}.1"
+                nameservers:
+                  addresses:
+                    - "{{ dns_server }}"
+        owner: root
+        group: root
+        mode: '0600'
+
+    - name: 9. [최종 마감] 넷플랜 코어 커널 정책 최종 빌드 (비동기 이주)
+      command: netplan apply
+      async: 10
+      poll: 0
+      ignore_errors: yes

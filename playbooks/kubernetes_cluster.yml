@@ -1,0 +1,35 @@
+---
+- name: Kubespray로 Kubernetes 클러스터 구축
+  hosts: ansible_master
+  connection: local
+  gather_facts: false
+
+  tasks:
+    - name: Kubespray Cluster 생성
+      ansible.builtin.command:
+        cmd: >
+          /home/netadmin/ansible/venv/bin/ansible-playbook
+          -i inventory/mycluster/inventory.ini
+          cluster.yml
+      args:
+        chdir: /home/netadmin/ansible/kubespray
+
+    - name: Master admin.conf 생성 대기
+      ansible.builtin.wait_for:
+        path: /etc/kubernetes/admin.conf
+        timeout: 300
+      delegate_to: "{{ groups['k8s_master'][0] }}"
+      become: true
+
+    - name: Master 최신 admin.conf 수집
+      ansible.builtin.slurp:
+          src: /etc/kubernetes/admin.conf
+      delegate_to: "{{ groups['k8s_master'][0] }}"
+      become: true
+      register: kubeconfig_file
+
+    - name: PC2 kubeconfig 최신화
+      ansible.builtin.copy:
+        content: "{{ kubeconfig_file.content | b64decode }}"
+        dest: /home/netadmin/.kube/config
+        mode: "0600"

@@ -1,0 +1,42 @@
+---
+- name: 1. 프로메테우스 공식 리눅스 Node Exporter 바이너리 원격 다운로드
+  get_url:
+    url: "https://github.com/prometheus/node_exporter/releases/download/v1.8.2/node_exporter-1.8.2.linux-amd64.tar.gz"
+    dest: "/tmp/node_exporter.tar.gz"
+    force: no
+
+- name: 2. 다운로드된 아카이브 파일 임시 저장소에 압축 해제
+  unarchive:
+    src: "/tmp/node_exporter.tar.gz"
+    dest: "/tmp"
+    remote_src: yes
+    creates: "/tmp/node_exporter-1.8.2.linux-amd64/node_exporter"
+
+- name: 3. 수립된 코어 바이너리 자산 사내 표준 실행 경로(/usr/local/bin)로 이관
+  copy:
+    src: "/tmp/node_exporter-1.8.2.linux-amd64/node_exporter"
+    dest: "/usr/local/bin/node_exporter"
+    mode: "0755"
+    remote_src: yes
+
+- name: 4. 시스템 부팅 시 자동 백그라운드 상시 기동을 위한 커널 서비스(systemd) 영구 등록
+  copy:
+    dest: "/etc/systemd/system/node_exporter.service"
+    content: |
+      [Unit]
+      Description=Node Exporter Agent
+      After=network.target
+
+      [Service]
+      User=root
+      ExecStart=/usr/local/bin/node_exporter
+
+      [Install]
+      WantedBy=multi-user.target
+  notify: Reload systemd
+
+- name: 5. Node Exporter 서비스 활성화 및 실행
+  systemd:
+    name: node_exporter
+    state: started
+    enabled: yes

@@ -1,0 +1,12 @@
+---
+- name: "[MANAGEMENT] 사령탑 PC2 자산 대상 가상화 런타임 도커 엔진 선행 인젝션"
+  hosts: ansible_master
+  become: true
+  roles:
+    - docker
+
+- name: "[MANAGEMENT] 본사 중앙 Prometheus & Grafana 시각화 통합 관제탑 개통"
+  hosts: ansible_master
+  become: true
+  roles:
+    - monitoring

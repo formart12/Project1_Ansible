@@ -1,0 +1,7 @@
+---
+- name: "쿠버네티스 Swap 파티션 비활성화"
+  hosts: k8s_cluster
+  become: yes
+
+  roles:
+    - kubernetes_common

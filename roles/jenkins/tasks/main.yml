@@ -1,0 +1,90 @@
+---
+- name: 1. Jenkins 전용 작업 디렉터리 생성
+  file:
+    path: /opt/jenkins
+    state: directory
+    mode: '0755'
+
+- name: 2. Docker CLI 포함 Jenkins Dockerfile 배치
+  copy:
+    src: Dockerfile
+    dest: /opt/jenkins/Dockerfile
+    owner: root
+    group: root
+    mode: '0644'
+  register: jenkins_dockerfile
+
+- name: 3. Docker 소켓 그룹 ID 확인
+  command: stat -c '%g' /var/run/docker.sock
+  register: docker_socket_gid
+  changed_when: false
+
+- name: 4. Jenkins docker-compose.yml 배치
+  copy:
+    dest: /opt/jenkins/docker-compose.yml
+    content: |
+      services:
+        jenkins:
+          container_name: jenkins
+
+          # Dockerfile을 이용하여 Jenkins 커스텀 이미지 생성
+          build: .
+
+          # 생성될 Jenkins 이미지 이름
+          image: jenkins-with-docker:latest
+
+          restart: unless-stopped
+
+          ports:
+            - "8080:8080"
+            - "50000:50000"
+
+          volumes:
+            # Jenkins 데이터 영구 보존
+            - jenkins_home:/var/jenkins_home
+
+            # Jenkins가 호스트 Docker 엔진을 사용할 수 있도록 연결
+            - /var/run/docker.sock:/var/run/docker.sock
+
+          # 호스트 Docker 소켓 그룹 권한을 Jenkins 컨테이너에 추가
+          group_add:
+            - "{{ docker_socket_gid.stdout }}"
+
+      volumes:
+        jenkins_home:
+
+    owner: root
+    group: root
+    mode: '0644'
+  register: jenkins_compose
+
+- name: 5. Docker CLI 포함 Jenkins 이미지 빌드 및 실행
+  command: docker compose up -d --build
+  args:
+    chdir: /opt/jenkins
+  when: jenkins_dockerfile.changed or jenkins_compose.changed
+
+- name: 6. Jenkins 초기 관리자 비밀번호 존재 여부 확인
+  stat:
+    path: /var/lib/docker/volumes/jenkins_jenkins_home/_data/secrets/initialAdminPassword
+  register: jenkins_password_file
+
+- name: 7. Jenkins 초기 관리자 비밀번호 확인
+  command: docker exec jenkins cat /var/jenkins_home/secrets/initialAdminPassword
+  register: jenkins_password
+  changed_when: false
+  when: jenkins_password_file.stat.exists
+
+- name: 8. Jenkins 초기 관리자 비밀번호 출력
+  debug:
+    var: jenkins_password.stdout
+  when: jenkins_password_file.stat.exists
+
+- name: 9. Jenkins 내부 Docker 엔진 연결 확인
+  command: docker exec jenkins docker version
+  register: docker_version
+  changed_when: false
+
+- name: 10. Docker 연결 정보 출력
+  debug:
+    var: docker_version.stdout_lines

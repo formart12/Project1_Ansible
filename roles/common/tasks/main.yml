@@ -1,0 +1,25 @@
+---
+- name: 1. 시스템 시간 동기화 서비스(systemd-timesyncd) 설치
+  apt:
+    name: systemd-timesyncd
+    state: present
+    update_cache: yes
+
+- name: 2. 시스템 표준 시간대를 대한민국(Asia/Seoul)으로 설정
+  command: timedatectl set-timezone Asia/Seoul
+  changed_when: false
+
+- name: 3. 시스템 시간 자동 동기화 서비스 활성화 및 즉시 기동
+  systemd:
+    name: systemd-timesyncd
+    enabled: yes
+    state: started
+
+- name: 4. 시스템 시간 동기화 상태 및 현재 시간 정보 수집
+  command: timedatectl status
+  register: timedatectl_status
+  changed_when: false
+
+- name: 5. 시스템 시간 동기화 및 시간대 설정 결과 출력
+  debug:
+    var: timedatectl_status.stdout_lines

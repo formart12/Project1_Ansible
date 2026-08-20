@@ -1,0 +1,7 @@
+---
+- name: "[Kubernetes] Harbor CA(Containerd) 신뢰 인증서 배포"
+  hosts: k8s_cluster
+  become: true
+
+  roles:
+    - harbor_ca

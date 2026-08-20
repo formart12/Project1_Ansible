@@ -1,0 +1,41 @@
+---
+- name: 1. Harbor Containerd 인증서 저장 디렉터리 생성
+  ansible.builtin.file:
+    path: "/etc/containerd/certs.d/{{ harbor_registry_address }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: 2. Harbor Root CA 인증서 배포
+  ansible.builtin.copy:
+    src: ca.crt
+    dest: "/etc/containerd/certs.d/{{ harbor_registry_address }}/ca.crt"
+    owner: root
+    group: root
+    mode: "0644"
+  register: harbor_ca_copy
+
+- name: 3. Containerd Registry 설정 파일 배포
+  ansible.builtin.template:
+    src: hosts.toml.j2
+    dest: "/etc/containerd/certs.d/{{ harbor_registry_address }}/hosts.toml"
+    owner: root
+    group: root
+    mode: "0644"
+  register: harbor_hosts
+
+- name: 4. Containerd 서비스 재시작
+  ansible.builtin.service:
+    name: containerd
+    state: restarted
+  when: harbor_ca_copy.changed or harbor_hosts.changed
+
+- name: 5. Containerd 서비스 상태 확인
+  ansible.builtin.command: systemctl is-active containerd
+  register: containerd_status
+  changed_when: false
+
+- name: 6. Containerd 서비스 상태 출력
+  ansible.builtin.debug:
+    var: containerd_status.stdout

@@ -1,0 +1,7 @@
+---
+- name: "[VLAN 30] PC6 무인 지속 배포(CD) 코어 시스템 ArgoCD 선언형 탑재"
+  hosts: argocd
+  become: yes
+
+  roles:
+    - argocd

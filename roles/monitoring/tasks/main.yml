@@ -1,0 +1,35 @@
+---
+- name: 1. 사내 통합 관제탑 인스톨 디렉터리 영구 개착
+  file:
+    path: "{{ monitoring_install_dir }}"
+    state: directory
+    mode: "0755"
+
+- name: 2. 정찰 장부 프로필 설정을 원격 타겟지로 안전 복제 배포
+  template:
+    src: prometheus.yml
+    dest: "{{ monitoring_install_dir }}/prometheus.yml"
+    mode: "0644"
+  register: prometheus_config
+
+- name: 3. 관제탑 오케스트레이션 설계도 컴포즈 파일을 최종 복제 배포
+  template:
+    src: docker-compose.yml
+    dest: "{{ monitoring_install_dir }}/docker-compose.yml"
+    mode: "0644"
+  register: monitoring_compose
+
+- name: 4. [명령어 패치] 도커 컴포즈 상위 가동 선포를 통한 관제 팩 데몬 기동
+  command: docker compose up -d
+  args:
+    chdir: "{{ monitoring_install_dir }}"
+  when: prometheus_config.changed or monitoring_compose.changed
+
+- name: 5. Prometheus & Grafana 컨테이너 확인
+  ansible.builtin.command: docker ps
+  register: docker_ps
+  changed_when: false
+
+- name: 6. 컨테이너 실행 결과 출력
+  ansible.builtin.debug:
+    var: docker_ps.stdout_lines

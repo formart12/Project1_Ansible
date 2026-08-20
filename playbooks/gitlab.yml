@@ -1,0 +1,7 @@
+---
+- name: "[VLAN 20] 대전 개발 지사 사내 형상관리소 GitLab 무인 설치 집행"
+  hosts: gitlab
+  become: yes
+
+  roles:
+    - gitlab

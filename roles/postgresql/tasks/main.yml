@@ -1,0 +1,63 @@
+---
+- name: 1. 원격지 Docker 엔진 데몬 기동 무결성 상태 계측
+  command: docker --version
+  changed_when: false
+
+- name: 2. Docker Compose 플러그인 설치 상태 계측
+  command: docker compose version
+  changed_when: false
+
+- name: 3. 사내 표준 DB 인스톨 디렉터리 보관함 생성
+  file:
+    path: "{{ postgres_install_dir }}"
+    state: directory
+    mode: "0755"
+
+- name: 4. 영구 트랜잭션 데이터 적재용 볼륨 디렉터리 생성
+  file:
+    path: "{{ postgres_data_dir }}"
+    state: directory
+    mode: "0755"
+
+- name: 5. 롤 내부 템플릿 환경설정 프로필을 원격지로 정밀 카피 복제
+  template:
+    src: docker-compose.yml
+    dest: "{{ postgres_install_dir }}/docker-compose.yml"
+    mode: "0644"
+  register: postgres_compose_config
+
+- name: 6. PostgreSQL, postgres_exporter 및 pgAdmin 컨테이너 기동
+  command: docker compose up -d
+  args:
+    chdir: "{{ postgres_install_dir }}"
+  register: postgres_compose
+  changed_when: >
+    'Creating' in postgres_compose.stdout or
+    'Starting' in postgres_compose.stdout or
+    'Recreating' in postgres_compose.stdout
+  when: postgres_compose_config.changed
+
+- name: 7. 매일 새벽 2시 메인 데이터 pg_dump 영구 장부 백업 스케줄 크론탭 무인 등록
+  cron:
+    name: "PostgreSQL 사내 데이터 백업 크론"
+    minute: "0"
+    hour: "2"
+    job: "docker exec {{ postgres_container_name }} pg_dump -U {{ postgres_user }} {{ postgres_db }} > {{ postgres_data_dir }}/shopping_$(date +\\%F).sql"
+
+- name: 8. 자원 낭비 방지를 위한 매일 새벽 3시 기준 7일 경과된 구형 백업 장부 자동 파쇄 등록
+  cron:
+    name: "구형 DB 백업 파쇄 크론"
+    minute: "0"
+    hour: "3"
+    job: "find {{ postgres_data_dir }} -name 'shopping_*.sql' -mtime +7 -delete"
+
+- name: 9. PostgreSQL Stack 실행 상태 확인
+  command: docker compose ps
+  args:
+    chdir: "{{ postgres_install_dir }}"
+  register: postgres_ps
+  changed_when: false
+
+- name: 10. PostgreSQL Stack 실행 상태 출력
+  debug:
+    var: postgres_ps.stdout_lines

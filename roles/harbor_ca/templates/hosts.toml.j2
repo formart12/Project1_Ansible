@@ -1,0 +1,5 @@
+server = "https://{{ harbor_registry_address }}"
+
+[host."https://{{ harbor_registry_address }}"]
+  capabilities = ["pull", "resolve"]
+  ca = "/etc/containerd/certs.d/{{ harbor_registry_address }}/ca.crt"

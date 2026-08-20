@@ -1,0 +1,75 @@
+---
+- name: 1. 원격지 PC6 제어용 최신 kubectl 클라이언트 바이너리 정밀 타격 다운로드
+  shell: |
+    curl -LO "https://dl.k8s.io/release/$(curl -L -s https://dl.k8s.io/release/stable.txt)/bin/linux/amd64/kubectl"
+    install -o root -g root -m 0755 kubectl /usr/local/bin/kubectl
+  args:
+    creates: /usr/local/bin/kubectl
+
+- name: 2. 원격지 PC6 제어용 ArgoCD CLI 바이너리 다운로드 및 설치
+  shell: |
+    curl -sSL -o /tmp/argocd-linux-amd64 \
+      https://github.com/argoproj/argo-cd/releases/latest/download/argocd-linux-amd64
+    install -o root -g root -m 0555 /tmp/argocd-linux-amd64 /usr/local/bin/argocd
+  args:
+    creates: /usr/local/bin/argocd
+
+- name: 3. 원격 일반 계정(gitopsadmin) 하위 전용 .kube 설정 저장소 개착
+  file:
+    path: "/home/gitopsadmin/.kube"
+    state: directory
+    owner: "gitopsadmin"
+    group: "gitopsadmin"
+    mode: "0755"
+
+- name: 4. [통신 최적화] 사령탑(PC2)의 최신 Kubeconfig를 PC6로 복사
+  copy:
+    src: /home/netadmin/.kube/config
+    dest: /home/gitopsadmin/.kube/config
+    owner: "gitopsadmin"
+    group: "gitopsadmin"
+    mode: "0600"
+
+- name: 5. 리눅스 패키지 쉘 내부 Helm 엔진 기동 유무 판독
+  command: which helm
+  register: helm_check
+  ignore_errors: yes
+  changed_when: false
+
+- name: 6. 미설정 상태 확인 시 공식 Helm 3 코어 패키지 런타임 수급 무인 집행
+  shell: |
+    curl -fsSL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | bash
+  when: helm_check.rc != 0
+
+- name: 7. 클라우드 네이티브 아카이브 장부 ArgoCD 공식 Helm 저장소 원격 바인딩
+  command: helm repo add argo https://argoproj.github.io/argo-helm
+  ignore_errors: yes
+
+- name: 8. 인덱스 맵 최신 동기화 실행 (Helm Repo Update)
+  command: helm repo update
+
+- name: 9. Kubernetes API 연결 확인
+  command: kubectl get nodes
+  environment:
+    KUBECONFIG: /home/gitopsadmin/.kube/config
+  changed_when: false
+
+- name: 10. 멱등성이 확보된 실무 표준 셰이핑 기반 argocd 고유 네임스페이스 선포
+  shell: |
+    kubectl create namespace argocd --dry-run=client -o yaml | kubectl apply -f -
+  environment:
+    KUBECONFIG: /home/gitopsadmin/.kube/config
+
+- name: 11. [핵심 패치] 사령탑(PC2)의 values.yaml 프로필을 PC6 원격지로 사전 복사 전송
+  copy:
+    src: /home/netadmin/ansible/helm/argocd/values.yaml
+    dest: /tmp/argocd-values.yaml
+    mode: "0644"
+
+- name: 12. 사내 노드포트 표준 규격을 동적 주입하여 ArgoCD 코어 시스템 최종 빌드업
+  command: >
+    helm upgrade --install argocd argo/argo-cd
+    --namespace argocd
+    -f /tmp/argocd-values.yaml
+  environment:
+    KUBECONFIG: /home/gitopsadmin/.kube/config

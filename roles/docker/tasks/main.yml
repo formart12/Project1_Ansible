@@ -1,0 +1,36 @@
+---
+- name: 1. 우분투 패키지 인덱스 최신화
+  apt:
+    update_cache: yes
+    lock_timeout: 600
+
+- name: 2. Ubuntu 24.x 규격 최신 Docker 엔진 및 Compose 플러그인 의존성 일괄 인스톨
+  apt:
+    name:
+      - docker.io
+      - docker-compose-v2
+      - tar
+      - curl
+    state: present
+    lock_timeout: 600
+
+- name: 3. 시스템 부팅 시 도커 서비스 자동 백그라운드 활성화 및 기동
+  systemd:
+    name: docker
+    enabled: yes
+    state: started
+
+- name: 4. Ansible 접속 사용자를 docker 그룹에 추가
+  user:
+    name: netadmin
+    groups: docker
+    append: yes
+
+- name: 5. 설치 완료된 Docker 데몬 엔진 실측 버전 검증
+  command: docker --version
+  register: docker_version
+  changed_when: false
+
+- name: 6. 수립된 도커 메트릭 버전 화면 디버깅 출력
+  debug:
+    var: docker_version.stdout

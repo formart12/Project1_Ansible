@@ -1,0 +1,70 @@
+---
+- name: 1. 우분투 패키지 인덱스 최신 갱신 (Apt Cache Update)
+  apt:
+    update_cache: yes
+    lock_timeout: 600  # 자동 업데이트 락이 걸려있을 경우 최대 10분간 대기
+
+- name: 2. GitLab 구동 필수 의존성 유틸리티 패키지 일괄 수급
+  apt:
+    name:
+      - curl
+      - openssh-server
+      - ca-certificates
+      - tzdata
+      - perl
+    state: present
+    lock_timeout: 600
+
+- name: 3. 외부 GitLab 공식 패키지 저장소 수립 스크립트 원격 다운로드
+  get_url:
+    url: "https://packages.gitlab.com/install/repositories/gitlab/gitlab-ce/script.deb.sh"
+    dest: "/tmp/gitlab_install.sh"
+    mode: "0755"
+
+- name: 4. 쉘 스크립트 기반 사내 APT 패키지 창고에 GitLab 원격 등록
+  shell: "bash /tmp/gitlab_install.sh"
+  args:
+    creates: /etc/apt/sources.list.d/gitlab_gitlab-ce.list
+
+- name: 5. GitLab 핵심 설정 디렉터리 선제적 확보
+  file:
+    path: /etc/gitlab
+    state: directory
+    mode: '0755'
+
+- name: 6. [모니터링 충돌 방지] 내장 node_exporter 비활성화
+  lineinfile:
+    path: /etc/gitlab/gitlab.rb
+    line: "node_exporter['enable'] = false"
+    create: yes
+    owner: root
+    group: root
+    mode: '0600'
+
+- name: 7. GitLab 외부 접속 주소 최종 사설망 IP 명시
+  lineinfile:
+    path: /etc/gitlab/gitlab.rb
+    regexp: '^external_url'
+    line: "external_url 'http://10.20.20.10'"
+    create: yes
+    owner: root
+    group: root
+    mode: '0600'
+
+- name: 8. [버전 고정] GitLab CE 17.11.x 지정 설치
+  apt:
+    name: "gitlab-ce=17.11.2-ce.0"
+    state: present
+    lock_timeout: 600
+
+- name: 9. 주입된 환경 설정을 기반으로 GitLab 코어 컴포넌트 전체 재설정 및 빌드업
+  command: "gitlab-ctl reconfigure"
+
+- name: 10. 최종 안착된 GitLab 분사 컴포넌트 헬스체크 상태 계측
+  command: "gitlab-ctl status"
+  register: gitlab_status
+  changed_when: false
+
+- name: 11. 최상위 헬스체크 런타임 가동 로그 화면 마스터 최종 선포
+  debug:
+    var: gitlab_status.stdout_lines

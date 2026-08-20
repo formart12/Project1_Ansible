@@ -1,0 +1,142 @@
+---
+- name: 1. Harbor 대용량 오프라인 설치 패키지 다운로드
+  ansible.builtin.get_url:
+    url: "{{ harbor_download_url }}"
+    dest: "/tmp/harbor-offline-installer-v{{ harbor_version }}.tgz"
+    mode: "0644"
+
+- name: 2. Harbor 오프라인 설치 패키지 압축 해제
+  ansible.builtin.unarchive:
+    src: "/tmp/harbor-offline-installer-v{{ harbor_version }}.tgz"
+    dest: "/opt"
+    remote_src: true
+
+- name: 3. Harbor 인증서 저장 디렉터리 생성
+  ansible.builtin.file:
+    path: "{{ harbor_install_dir }}/certs"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: 4. Harbor 서버 인증서 배포
+  ansible.builtin.copy:
+    src: harbor.crt
+    dest: "{{ harbor_certificate }}"
+    owner: root
+    group: root
+    mode: "0644"
+  register: harbor_cert_copy  # 인증서가 변경돼도 prepare 실행 
+
+- name: 5. Harbor 서버 개인키 배포
+  ansible.builtin.copy:
+    src: harbor.key
+    dest: "{{ harbor_private_key }}"
+    owner: root
+    group: root
+    mode: "0600"
+  register: harbor_key_copy
+
+- name: 6. Docker Harbor CA 신뢰 디렉터리 생성
+  ansible.builtin.file:
+    path: "{{ harbor_docker_ca_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: 7. 루트 CA 인증서를 Docker 신뢰 저장소에 배포
+  ansible.builtin.copy:
+    src: ca.crt
+    dest: "{{ harbor_docker_ca_dir }}/ca.crt"
+    owner: root
+    group: root
+    mode: "0644"
+  register: harbor_docker_ca
+  
+- name: 8. Harbor Root CA를 Ubuntu 시스템 신뢰 저장소에 배포
+  ansible.builtin.copy:
+    src: ca.crt
+    dest: /usr/local/share/ca-certificates/harbor-root-ca.crt
+    owner: root
+    group: root
+    mode: "0644"
+  register: harbor_system_ca
+
+- name: 9. Ubuntu 시스템 CA 인증서 갱신
+  ansible.builtin.command: update-ca-certificates
+  when: harbor_system_ca.changed
+  changed_when: true 
+
+- name: 10. Harbor 설정 파일 생성
+  ansible.builtin.template:
+    src: harbor.yml.j2
+    dest: "{{ harbor_install_dir }}/harbor.yml"
+    owner: root
+    group: root
+    mode: "0644"
+  register: harbor_config
+
+- name: 11. Docker 서비스 재시작
+  ansible.builtin.service:
+    name: docker
+    state: restarted
+  when: harbor_docker_ca.changed or harbor_system_ca.changed
+
+- name: 12. Harbor 설치 준비 파일 생성
+  ansible.builtin.command: ./prepare
+  args:
+    chdir: "{{ harbor_install_dir }}"
+  when: >
+    harbor_config.changed
+    or harbor_cert_copy.changed
+    or harbor_key_copy.changed
+
+- name: 13. Harbor 설치 (Trivy 포함)
+  ansible.builtin.command: ./install.sh --with-trivy
+  args:
+    chdir: "{{ harbor_install_dir }}"
+  when: >
+    harbor_config.changed
+    or harbor_cert_copy.changed
+    or harbor_key_copy.changed
+
+- name: 14. Harbor 전체 컨테이너 실행 보장
+  ansible.builtin.command: docker compose up -d
+  args:
+    chdir: "{{ harbor_install_dir }}"
+  register: harbor_compose_up
+  changed_when: >-
+    'Started' in harbor_compose_up.stdout
+    or 'Created' in harbor_compose_up.stdout
+
+- name: 15. Harbor HTTPS 서비스 응답 대기
+  ansible.builtin.uri:
+    url: "https://{{ harbor_registry_address }}/api/v2.0/health"
+    method: GET
+    ca_path: "{{ harbor_docker_ca_dir }}/ca.crt"
+    status_code: 200
+    return_content: true
+  register: harbor_health
+  retries: 30
+  delay: 10
+  until: harbor_health.status == 200
+
+- name: 16. Harbor Registry TLS 연결 확인
+  ansible.builtin.uri:
+    url: "https://{{ harbor_registry_address }}/v2/"
+    method: GET
+    ca_path: "{{ harbor_docker_ca_dir }}/ca.crt"
+    status_code: 401
+  changed_when: false
+
+- name: 17. Harbor 실행 컨테이너 확인
+  ansible.builtin.command: docker compose ps
+  args:
+    chdir: "{{ harbor_install_dir }}"
+  register: harbor_ps
+  changed_when: false
+
+- name: 18. Harbor 실행 상태 출력
+  ansible.builtin.debug:
+    var: harbor_ps.stdout_lines

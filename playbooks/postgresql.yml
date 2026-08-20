@@ -1,0 +1,12 @@
+---
+- name: "[VLAN 30] 독립 노드 PostgreSQL 가동을 위한 기저 Docker 엔진 주입"
+  hosts: pgdb
+  become: true
+  roles:
+    - docker
+
+- name: "[VLAN 30] 고가용성 백업 크론탭 결합형 PostgreSQL v16 데이터베이스 배포"
+  hosts: pgdb
+  become: true
+  roles:
+    - postgresql
